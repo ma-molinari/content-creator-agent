@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # worker/app/config.py -> worker/
@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     )
 
     openai_api_key: str = Field(..., min_length=1, description="OpenAI API key")
+    unsplash_access_key: SecretStr = Field(default=SecretStr(""), description="Unsplash Access Key (server-side only)")
     aws_region: str = Field(..., min_length=1)
     aws_access_key_id: str = Field(..., min_length=1)
     aws_secret_access_key: str = Field(..., min_length=1)
