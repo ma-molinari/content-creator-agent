@@ -39,16 +39,32 @@ novos jobs. Os assets já copiados para versões de posts continuam utilizáveis
 a retirada dos objetos de referência existentes segue o procedimento em
 `docs/RUNBOOK.md`.
 
-### Openverse e V3 experimental
+### Unsplash e V3 experimental
 
 Com `STRUCTURED_STOCK_IMAGES_ENABLED=true` na API e workers V3 compatíveis, o fluxo
-estruturado usa uma consulta gerada por LLM para buscar imagens CC0 do Wikimedia
-Commons pelo Openverse. O download fica restrito a `upload.wikimedia.org`, sem
-redirecionamentos e com limite de 5 MiB. O snapshot V3 registra origem, autor e
-licença; a imagem usada é copiada para o prefixo imutável da versão. O chat mostra
-os créditos e links da fonte e da licença. O Openverse não verifica a precisão
-das licenças, que devem ser conferidas na origem. A consulta enviada ao provedor é
-gerada pelo modelo a partir do pedido e pode não excluir todos os dados pessoais.
+estruturado usa uma consulta gerada por LLM para buscar fotos em `GET /search/photos`
+com `content_filter=high`. Configure `UNSPLASH_ACCESS_KEY` somente no worker;
+a autenticação usa `Authorization: Client-ID`, sem expor a chave ao navegador.
+O Compose já carrega `apps/worker/.env`; não é necessário configurar a chave na API.
+
+Os originais são carregados de URLs `https://images.unsplash.com/photo-…` retornadas
+pela API, preservando `ixid`. O worker limita cada leitura a 5 MiB, sem redirecionamentos.
+Os bytes usados na análise visual são temporários; `assets.json` conserva a URL e
+o renderizador a usa no HTML. Apenas a foto selecionada gera uma chamada ao
+`links.download_location`; candidatas rejeitadas e simples edições de texto não
+registram um novo download. Falha no registro de uso impede a seleção.
+
+Snapshots V3 registram autor, link do perfil (`creatorUrl`), página da foto e
+licença `unsplash`. Links de atribuição incluem `utm_source=postmind&utm_medium=referral`
+e aparecem no chat. JPEGs finais, HTMLs e snapshots continuam no S3. Fotos antigas
+CC0 e anexos continuam seguindo o fluxo de cópia S3; nenhum histórico é migrado ou apagado.
+Edições de posts com fotos remotas dependem do CDN; os slides finais já salvos
+continuam disponíveis mesmo se a foto original deixar de existir.
+A consulta enviada ao provedor é gerada pelo modelo a partir do pedido e pode
+não excluir todos os dados pessoais.
+
+Referências: [API](https://unsplash.com/documentation) e
+[diretrizes](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines).
 
 Para escolher a imagem, o worker baixa até dez candidatos em lotes de cinco e
 envia cada lote disponível ao modelo de visão configurado em `REFERENCE_VISION_MODEL`.
@@ -79,7 +95,7 @@ alterados são preservados; a correção fica apenas na nova versão. Fundos com
 continuam sujeitos à validação do painel translúcido descrita acima.
 
 A flag é desligada por padrão. Não habilite antes de validar o acesso real ao
-Openverse, os limites de uso e a qualidade visual no ambiente de destino. API e
+Unsplash, os limites de uso e a qualidade visual no ambiente de destino. API e
 workers devem suportar V3 antes do rollout; versões V3 existentes nunca são
 rebaixadas automaticamente. A integração não altera o fluxo legado HTML.
 

@@ -157,32 +157,40 @@ antes da linha. Se interrompido, pode ser executado novamente. Assets copiados p
 `slides/` não são removidos. A verificação de jobs não substitui parar as instâncias
 antigas: elas poderiam iniciar um job usando referências durante a limpeza.
 
-# Imagens do Openverse
+# Imagens do Unsplash
 
-A integração V3 teve o beta aceito pelo responsável para o projeto open source,
-com as limitações descritas em `.specs/features/banco-imagens/validacao-beta-2026-11-24.md`.
-Ela permanece desativada por padrão; o aceite não ativa a integração em outros
-ambientes nem comprova reconciliação dos objetos reais pendentes. Após validar
-acesso ao Openverse e ao Wikimedia Commons, licenças e qualidade visual no ambiente
-de destino, configure `STRUCTURED_POSTS_ENABLED=true`, `STRUCTURED_WORKER_URLS`
-com os endereços diretos e `STRUCTURED_STOCK_IMAGES_ENABLED=true` na API. Todos
-os workers selecionáveis devem anunciar leitura e escrita V3 e
-`imageCompositionVersion: 2`. Para introduzir a composição focal em um ambiente
-existente, suspenda o tráfego V3, drene os jobs e atualize todas as réplicas da
-API e dos workers antes de retomá-lo: APIs antigas não aceitam o novo campo do
-snapshot e workers antigos não conseguem editar snapshots que o contêm. A API
-atual bloqueia workers sem essa capacidade antes de criar o job. Um rollback deve
-manter leitores e workers compatíveis com os snapshots já criados; não há migração
-de banco. A flag desligada impede novas raízes V3, mas uma versão V3 existente
-continua exigindo worker V3 para edição, sem downgrade automático.
+A migração substitui novas buscas Openverse por Unsplash, preservando versões e
+objetos S3 existentes. O beta anterior do Openverse não valida esta integração.
+A flag continua desativada por padrão.
 
-O fluxo permite adicionar ou trocar uma imagem de fundo por solicitação; pedidos
-para várias imagens de uma vez devem ser divididos. A busca é anônima, restrita a
-resultados CC0 do Wikimedia no Openverse e sujeita a disponibilidade e limites dos
-serviços. Os créditos e a licença informada são preservados na versão e exibidos no
-chat; o Openverse não garante a exatidão desses dados. O ensaio
-`python tests/docker_hybrid/run_v3.py` usa LocalStack, Chromium, LLM e Openverse
-simulados e não comprova disponibilidade ou licença no serviço real.
+1. Cadastre uma aplicação no [Unsplash Developers](https://unsplash.com/developers).
+2. Configure `UNSPLASH_ACCESS_KEY` em `apps/worker/.env` ou no gerenciador de segredos
+   do worker. Use a Access Key; não é necessário Secret Key ou OAuth do usuário.
+3. Suspenda tráfego V3, drene jobs e atualize API e todos os workers juntos. A API
+   anterior não aceita a licença `unsplash` ou URLs remotas no manifesto. Workers
+   antigos não conseguem editar esses manifestos. Mantenha versões compatíveis
+   também em rollback; não há migração de banco nem reescrita do histórico.
+4. Valide busca, créditos, registro de download, criação, edição e histórico no
+   ambiente de destino. Configure `STRUCTURED_POSTS_ENABLED=true`,
+   `STRUCTURED_WORKER_URLS` e `STRUCTURED_STOCK_IMAGES_ENABLED=true` na API.
+   A capacidade V3 e `imageCompositionVersion: 2` continuam obrigatórias, mas
+   sozinhas não identificam um worker já atualizado para Unsplash.
+
+O Compose lê a chave do env_file do worker. Ausência ou chave inválida impede a
+busca; criação com foto opcional pode usar fundo sólido. A flag desligada impede
+novas raízes V3, mas versões V3 existentes continuam exigindo workers compatíveis.
+O modo demo do Unsplash permite 50 requisições JSON/hora por aplicação; monitore
+limites antes de produção. Buscas alternativas e registro de download consomem
+requisições adicionais. Downloads de imagens do CDN não consomem essa cota.
+
+Originais novos não são copiados para S3: `assets.json` guarda URLs do CDN com
+`ixid`, e HTMLs as conservam. Slides JPEG finais permanecem no S3. Se a imagem
+remota for removida, uma nova edição pode falhar, preservando a versão anterior.
+Anexos e imagens CC0 já existentes continuam sendo copiados entre versões.
+
+O ensaio `python tests/docker_hybrid/run_v3.py` usa LocalStack e Chromium reais,
+com LLM e Unsplash simulados; verifica URLs no manifesto, ausência de originais
+novos no S3, criação, edição e histórico. Não comprova credenciais ou cota reais.
 
 Se não houver fotografia adequada, o worker tenta até duas buscas mais genéricas.
 Na criação sem pedido explícito de fotografia, a ausência de candidata ou uma falha
@@ -202,7 +210,7 @@ O campo `stock` apresenta contagens por resultado e motivo e p95 de duração em
 milissegundos para cada etapa. As contagens representam eventos, não usuários nem
 jobs distintos: uma falha de busca também pode resultar em falha de seleção e logs
 duplicados são recontados. Restringir o período na origem, monitorar volume de
-amostras e garantir entrega dos logs no ambiente alvo. O acesso anônimo está sujeito
-a limites e a busca não possui retentativa automática; defina metas e monitore
+amostras e garantir entrega dos logs no ambiente alvo. O acesso à API está sujeito
+a limites por aplicação e a busca não possui retentativa automática; defina metas e monitore
 falhas e custos antes de ampliar o tráfego. Logs HTTPX e HTTPCore em INFO/DEBUG são
-suprimidos no startup; logs anteriores podem conter consultas enviadas ao Openverse.
+suprimidos no startup; logs anteriores podem conter consultas enviadas aos provedores de imagens.

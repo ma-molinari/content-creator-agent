@@ -8,10 +8,10 @@ vi.mock('@/components/onboarding', () => ({ OnboardingTour: () => null }))
 vi.mock('@/components/shell/SidebarRail', () => ({ SidebarRail: () => null }))
 
 describe('AppShell', () => {
-  it('identifica o uso do Openverse e a ausência de endosso', () => {
+  it('identifica o uso do Unsplash e a localização dos créditos', () => {
     render(<MemoryRouter><AppShell /></MemoryRouter>)
 
-    expect(screen.getByRole('link', { name: 'Openverse' })).toHaveAttribute('href', 'https://openverse.org/')
-    expect(screen.getByText(/não é endossado nem certificado por ele/i)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Unsplash' })).toHaveAttribute('href', 'https://unsplash.com/?utm_source=postmind&utm_medium=referral')
+    expect(screen.getByText(/Créditos disponíveis em cada post/i)).toBeVisible()
   })
 })
