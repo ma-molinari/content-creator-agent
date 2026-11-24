@@ -167,3 +167,10 @@ Nenhum.
 - **TDD:** `docs/TDD.md`
 - **Stack alvo:** Go/Echo (`apps/api/`) + React/Vite (`apps/web/`) + PostgreSQL + S3 + **Python (LangGraph, FastAPI, Playwright, boto3)** em `apps/worker/`
 - **Contrato:** ver `design.md` — seção **Contrato Go ↔ Python**
+
+
+## Migração Unsplash — 24/11/2026
+
+Implementada conforme autorização do usuário: novas fotos via URLs do CDN Unsplash, slides finais e snapshots no S3, histórico e imagens CC0 existentes preservados. Configuração privada UNSPLASH_ACCESS_KEY no worker; registro de uso e créditos com perfil do fotógrafo. API/workers devem ser atualizados juntos, pois o contrato V3 agora aceita URLs remotas e licença unsplash.
+
+Validação: suíte Go aprovada; worker 378 aprovados/1 ignorado com Chromium; web 24 aprovados e build; ensaio Docker V3 com PostgreSQL/LocalStack/Chromium e Unsplash/LLM simulados aprovado. Sem deploy ou chamadas reais ao Unsplash. Evidências e limitações em `.specs/features/unsplash/tasks.md`.
