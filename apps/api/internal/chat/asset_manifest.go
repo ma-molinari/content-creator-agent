@@ -29,5 +29,5 @@ func inheritedAssetSources(ctx context.Context, store storage.StorageService, ba
 	if err != nil || mediaType != "application/json" || int64(len(raw)) > storage.MaxAssetManifestBytes {
 		return nil, errors.New("invalid asset manifest")
 	}
-	return storage.ValidateAssetManifest(raw, base.JobID)
+	return storage.ValidateAssetManifest(raw, base.JobID, base.SchemaVersion)
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/url"
+	"strings"
 	"unicode/utf8"
 
 	"content-creator-agent/internal/db"
@@ -25,6 +26,7 @@ func validateDocumentV3(data []byte, postType db.PostType, slideCount int) (map[
 		Slides        []json.RawMessage `json:"slides"`
 		Credits       map[string]struct {
 			Title      *string `json:"title"`
+			CreatorURL *string `json:"creatorUrl"`
 			Creator    *string `json:"creator"`
 			SourceURL  string  `json:"sourceUrl"`
 			License    string  `json:"license"`
@@ -93,9 +95,24 @@ func validateDocumentV3(data []byte, postType db.PostType, slideCount int) (map[
 		_, ok := used[id]
 		if !ok || !structuredID.MatchString(id) || credit.Title == nil || !utf8.ValidString(*credit.Title) || utf8.RuneCountInString(*credit.Title) > 500 ||
 			(credit.Creator != nil && (!utf8.ValidString(*credit.Creator) || utf8.RuneCountInString(*credit.Creator) > 500)) ||
-			credit.License != "cc0" || !validCreditURL(credit.SourceURL) || !validCreditURL(credit.LicenseURL) {
+			(credit.License != "cc0" && credit.License != "unsplash") || !validCreditURL(credit.SourceURL) || !validCreditURL(credit.LicenseURL) {
 			return invalid()
+		}
+
+		if credit.CreatorURL != nil && !validCreditURL(*credit.CreatorURL) {
+			return invalid()
+		}
+		if credit.License == "unsplash" {
+			if credit.Creator == nil || *credit.Creator == "" || credit.CreatorURL == nil || !validUnsplashCreditURL(*credit.CreatorURL, "/@") ||
+				!validUnsplashCreditURL(credit.SourceURL, "/photos/") || credit.LicenseURL != "https://unsplash.com/license" {
+				return invalid()
+			}
 		}
 	}
 	return used, nil
+}
+
+func validUnsplashCreditURL(value, pathPrefix string) bool {
+	u, err := url.Parse(value)
+	return err == nil && validCreditURL(value) && u.Host == "unsplash.com" && strings.HasPrefix(u.Path, pathPrefix) && len(u.Path) > len(pathPrefix) && u.Fragment == "" && u.Query().Get("utm_source") == "postmind" && u.Query().Get("utm_medium") == "referral"
 }

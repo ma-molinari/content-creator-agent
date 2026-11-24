@@ -126,7 +126,7 @@ func CompleteStructuredReply(ctx context.Context, gdb *gorm.DB, jobID uuid.UUID,
 		if e != nil || mediaType != "application/json" {
 			return gorm.ErrInvalidData
 		}
-		assetKeys, e := storage.ValidateAssetManifest(manifest, job.ID)
+		assetKeys, e := storage.ValidateAssetManifest(manifest, job.ID, target)
 		if e != nil {
 			return gorm.ErrInvalidData
 		}
@@ -139,6 +139,9 @@ func CompleteStructuredReply(ctx context.Context, gdb *gorm.DB, jobID uuid.UUID,
 			}
 		}
 		for _, assetKey := range assetKeys {
+			if storage.IsUnsplashImageURL(assetKey) {
+				continue
+			}
 			if e := store.HeadObject(ctx, assetKey); e != nil {
 				if storage.IsObjectNotFound(e) {
 					return ErrArtifactObjectNotFound

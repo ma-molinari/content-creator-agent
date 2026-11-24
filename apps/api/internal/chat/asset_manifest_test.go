@@ -50,3 +50,14 @@ func TestInheritedAssetSources(t *testing.T) {
 		})
 	}
 }
+
+func TestInheritedUnsplashAssetSources(t *testing.T) {
+	version := db.PostVersion{JobID: uuid.New(), SchemaVersion: 3}
+	raw := []byte(`{"photo":"https://images.unsplash.com/photo-123?ixid=tracked"}`)
+	out, err := inheritedAssetSources(context.Background(), &manifestStore{data: raw, contentType: "application/json"}, version)
+	require.NoError(t, err)
+	require.Equal(t, "https://images.unsplash.com/photo-123?ixid=tracked", out["photo"])
+	version.SchemaVersion = 2
+	_, err = inheritedAssetSources(context.Background(), &manifestStore{data: raw, contentType: "application/json"}, version)
+	require.Error(t, err)
+}

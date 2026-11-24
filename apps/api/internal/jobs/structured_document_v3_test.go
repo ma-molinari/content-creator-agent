@@ -22,6 +22,16 @@ func TestValidateDocumentV3(t *testing.T) {
 	assets, err = validateStructuredDocumentVersion(context.Background(), documentStore{data: []byte(doc), contentType: "application/json"}, "test", db.PostTypeSingle, 1, 3)
 	require.NoError(t, err)
 	require.Contains(t, assets, "photo")
+
+	unsplash := strings.NewReplacer(
+		`"license":"cc0"`, `"license":"unsplash","creatorUrl":"https://unsplash.com/@ana?utm_source=postmind&utm_medium=referral"`,
+		`https://commons.wikimedia.org/wiki/File:Example`, `https://unsplash.com/photos/abc?utm_source=postmind&utm_medium=referral`,
+		`https://creativecommons.org/publicdomain/zero/1.0/`, `https://unsplash.com/license`,
+	).Replace(doc)
+	_, err = validateDocumentV3([]byte(unsplash), db.PostTypeSingle, 1)
+	require.NoError(t, err)
+	_, err = validateDocumentV3([]byte(strings.Replace(unsplash, "https://unsplash.com/@ana", "https://evil.test/@ana", 1)), db.PostTypeSingle, 1)
+	require.Error(t, err)
 	for _, invalid := range []string{
 		strings.Replace(doc, `"photo":{"title"`, `"other":{"title"`, 1),
 		strings.Replace(doc, `https://commons.wikimedia.org/wiki/File:Example`, `javascript:alert(1)`, 1),
