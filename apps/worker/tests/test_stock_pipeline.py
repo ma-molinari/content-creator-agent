@@ -7,9 +7,10 @@ from app.post_document_v3 import PostDocumentV3, promote_to_v3
 from app.post_document_v2 import PostDocumentV2
 from app.stock_pipeline import apply_stock_image
 from app.stock_planning import StockPlan
-from app.openverse import ImageSearchError
+from app.unsplash import ImageSearchError
 from app.stock_selection import NoSuitableImageError
 from tests.test_post_document_v3 import document
+from tests.test_unsplash import configured_unsplash
 from tests.test_stock_selection import choice, response
 
 
@@ -23,7 +24,7 @@ async def test_edit_uses_provider_and_preserves_base(monkeypatch):
     assert not fallback
     asset_id = result.slides[0].background.asset_id
     assert asset_id in assets
-    assert result.credits[asset_id].source_url == "https://commons.wikimedia.org/a"
+    assert result.credits[asset_id].source_url == "https://unsplash.com/photos/a?utm_source=postmind&utm_medium=referral"
     assert base.slides[0].background.asset_id == "photo"
     assert base.credits["photo"].title == "Paisagem"
 

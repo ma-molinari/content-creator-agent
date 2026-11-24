@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Mapping
 from uuid import UUID
 
+from app.unsplash import unsplash_image_url
 from app.api_client import post_complete_callback
 from app.immutable_assets import CopiedAssets, _put_immutable
 from app.post_document import ImageElement, PostDocumentV1
@@ -67,6 +68,10 @@ async def upload_structured_post(
         # Manifest and asset keys were written by copy_version_assets before publication.
         await asyncio.to_thread(client.head_object, Bucket=bucket, Key=prefix + "assets.json")
         for asset_id, key in assets.keys.items():
+            if isinstance(document, PostDocumentV3) and unsplash_image_url(key):
+                if assets.contents[asset_id] != key:
+                    raise ValueError("remote asset does not match manifest")
+                continue
             if key not in {prefix + "assets/" + asset_id + "." + ext for ext in ("jpg", "png", "webp")}:
                 raise ValueError("asset key outside job prefix")
             await asyncio.to_thread(client.head_object, Bucket=bucket, Key=key)

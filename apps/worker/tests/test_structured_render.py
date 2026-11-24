@@ -96,3 +96,20 @@ def test_identical_images_keep_distinct_references_after_contrast_fix(monkeypatc
     slides, _ = asyncio.run(render_structured_post(doc, {"img": png, "img2": png}))
     assert 'src="attachment://img"' in slides[0]["html"]
     assert 'src="attachment://img2"' in slides[0]["html"]
+
+
+def test_remote_url_is_hotlinked_and_preserved_in_html(monkeypatch):
+    from tests.test_immutable_assets import unsplash_document
+    page = FakePage()
+    setup(monkeypatch, page)
+    url = "https://images.unsplash.com/photo-123?ixid=test&w=1080"
+    slides, _ = asyncio.run(render_structured_post(unsplash_document(), {"photo": url}))
+    assert 'src="https://images.unsplash.com/photo-123?ixid=test&amp;w=1080"' in page.html
+    assert slides[0]["html"] == page.html
+    assert "data:image" not in page.html
+
+
+def test_untrusted_url_is_rejected_before_browser():
+    from tests.test_immutable_assets import unsplash_document
+    with pytest.raises(ValueError, match="untrusted"):
+        asyncio.run(render_structured_post(unsplash_document(), {"photo": "https://evil.test/image"}))

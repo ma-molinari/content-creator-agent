@@ -1,4 +1,4 @@
-"""Generate and edit V3 snapshots with Openverse background images."""
+"""Generate and edit V3 snapshots with Unsplash background images."""
 
 import asyncio
 import json
@@ -7,6 +7,7 @@ import boto3
 import httpx
 
 from app.config import get_settings
+from app.unsplash import ImageCandidate, download_image, unsplash_image_url
 from app.immutable_assets import copy_version_assets
 from app.job_progress import report_job_progress
 from app.nodes.attachment_analyze import attachment_analyze
@@ -74,10 +75,15 @@ async def structured_pipeline_v3(state: AgentState) -> dict[str, object]:
             async with semaphore:
                 if asset_id in selected:
                     data = selected[asset_id]
+                elif asset_id in sources and unsplash_image_url(sources[asset_id]):
+                    data = sources[asset_id]
                 elif asset_id in sources:
                     data = await asyncio.to_thread(fetch_bytes_limited, client, settings.aws_s3_bucket, sources[asset_id], 5 * 1024 * 1024)
                 else:
                     raise ValueError("image asset is not authorized")
+                if isinstance(data, str):
+                    async with httpx.AsyncClient() as http:
+                        data = await download_image(ImageCandidate(asset_id, "", data, "", None, None, "unsplash", ""), client=http)
                 return asset_id, await locate_focal_box(data)
         boxes = dict(await asyncio.gather(*(locate(asset_id) for asset_id in sorted(missing))))
         raw_document = document.model_dump(mode="json", by_alias=True)
@@ -100,7 +106,11 @@ async def structured_pipeline_v3(state: AgentState) -> dict[str, object]:
     if image_fallback:
         text += " Não foi possível obter uma fotografia adequada, então o post foi criado sem imagem de fundo."
     if document.credits:
-        text += "\n\nImagens: " + "; ".join(f"{c.title or 'Imagem'} — {c.creator or 'autoria não informada'} — {c.source_url} — {c.license_url}" for c in document.credits.values())
+        text += "\n\nImagens: " + "; ".join(
+            (f"Foto de {c.creator} — {c.creator_url} — Unsplash — {c.source_url} — {c.license_url}"
+             if c.license == "unsplash" else
+             f"{c.title or 'Imagem'} — {c.creator or 'autoria não informada'} — {c.source_url} — {c.license_url}")
+            for c in document.credits.values())
         text += "\nConfira as informações de licença na página de origem."
     await send_structured_completion(f"{settings.go_api_url.rstrip('/')}/internal/jobs/{job_id}/complete",
                                     api_key=settings.worker_api_key, assistant_text=text, upload=uploaded,

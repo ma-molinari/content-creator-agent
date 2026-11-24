@@ -107,3 +107,14 @@ def test_confirmed_conflict_never_sends_failure_callback(monkeypatch):
     assert status == 409
     assert send.await_count == 1
     assert send.await_args.kwargs["json_body"]["error"] is None
+
+
+def test_remote_original_does_not_require_s3_head_or_upload():
+    from tests.test_immutable_assets import unsplash_document
+    job_id = str(uuid4()); prefix = f"slides/{job_id}/"; client = FakeS3(prefix)
+    sources = {"photo": "https://images.unsplash.com/photo-123?ixid=test"}
+    slides, images = inputs()
+    result = asyncio.run(upload_structured_post(unsplash_document(), slides, images, CopiedAssets(sources, sources),
+        job_id=job_id, bucket="test", client=client))
+    assert result.artifacts[0]["s3Key"] == prefix + "slide_01.jpeg"
+    assert set(client.uploaded) == {prefix + "document.json", prefix + "slide_01.html", prefix + "slide_01.jpeg"}

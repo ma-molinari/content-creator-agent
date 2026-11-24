@@ -1,4 +1,4 @@
-"""Exercita API, worker, PostgreSQL, LocalStack e Openverse/LLM simulados."""
+"""Exercita API, worker, PostgreSQL, LocalStack e Unsplash/LLM simulados."""
 
 import json
 import os
@@ -35,7 +35,7 @@ def main():
                    "-e", "AWS_S3_BUCKET=rehearsal", "-e", "AWS_ENDPOINT_URL=http://localstack:4566", "-e", "AWS_S3_FORCE_PATH_STYLE=true"]
             docker("run", "-d", "--rm", "--name", names["worker"], "--network", network, "--network-alias", "worker",
                    "-v", f"{ROOT / 'apps/worker/app'}:/app/app:ro", "-v", f"{ROOT / 'tests/docker_hybrid/worker_v3_stub.py'}:/stub.py:ro",
-                   "-e", "OPENAI_API_KEY=local-mock", "-e", "GO_API_URL=http://api:8081", "-e", "WORKER_API_KEY=" + KEY,
+                   "-e", "OPENAI_API_KEY=local-mock", "-e", "UNSPLASH_ACCESS_KEY=local-mock", "-e", "GO_API_URL=http://api:8081", "-e", "WORKER_API_KEY=" + KEY,
                    *aws, "--entrypoint", "python", WORKER_IMAGE, "/stub.py")
             wait_until(lambda: subprocess.run(["docker", "exec", names["worker"], "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0, "Worker indisponível")
             docker("run", "-d", "--rm", "--name", names["api"], "--network", network, "--network-alias", "api", "-p", "127.0.0.1::8080",
@@ -82,14 +82,18 @@ def main():
                 first_asset = first_doc["slides"][0]["background"]["assetId"]
                 assert first_doc["credits"][first_asset]["creator"] == "Pessoa autora"
                 assert first_doc["slides"][0]["background"]["focalBox"] == {"left": 20, "top": 10, "right": 80, "bottom": 60}
-                assert any("commons.wikimedia.org" in message["content"] for message in first["contents"])
+                assert any("unsplash.com/@pessoa" in message["content"] for message in first["contents"])
+                manifest = docker("exec", names["worker"], "python", "-c", "import boto3,os,sys; print(boto3.client('s3').get_object(Bucket=os.environ['AWS_S3_BUCKET'],Key='slides/'+sys.argv[1]+'/assets.json')['Body'].read().decode())", first_job)
+                assert json.loads(manifest)[first_asset] == "https://images.unsplash.com/photo-primeira?ixid=test"
+                originals = docker("exec", names["s3"], "awslocal", "s3api", "list-objects-v2", "--bucket", "rehearsal", "--prefix", f"slides/{first_job}/assets/")
+                assert not json.loads(originals).get("Contents")
                 _, edited, edit_doc = run_job("Altere o título", "edit", first["currentVersionId"])
                 assert edit_doc["slides"][0]["background"]["assetId"] == first_asset
                 assert edit_doc["slides"][0]["background"]["focalBox"] == first_doc["slides"][0]["background"]["focalBox"]
                 assert edit_doc["slides"][0]["elements"][0]["content"] == "Título editado"
                 _, final, final_doc = run_job("Troque a imagem", "edit", edited["currentVersionId"])
                 new_asset = final_doc["slides"][0]["background"]["assetId"]
-                assert new_asset != first_asset and final_doc["credits"][new_asset]["sourceUrl"].endswith("segunda")
+                assert new_asset != first_asset and final_doc["credits"][new_asset]["sourceUrl"].endswith("segunda?utm_source=postmind&utm_medium=referral")
                 assert final_doc["slides"][0]["background"]["focalBox"] == first_doc["slides"][0]["background"]["focalBox"]
                 assert final_doc["slides"][0]["elements"][0]["content"] == "Título editado"
                 raw = docker("exec", names["worker"], "python", "-c", "import boto3,os,sys; print(boto3.client('s3').get_object(Bucket=os.environ['AWS_S3_BUCKET'],Key='slides/'+sys.argv[1]+'/document.json')['Body'].read().decode())", first_job)
@@ -122,7 +126,7 @@ def main():
                 assert contrast_doc["slides"][0]["elements"][0]["style"]["color"]["hex"] == "#FFFFFF"
                 assert contrast_edit["currentVersionId"] != unavailable["currentVersionId"]
                 assert unavailable_doc["slides"][0]["background"]["color"] == {"token": "background"}
-                print("V3: busca genérica, fallback, edição e histórico validados com LocalStack e Openverse simulado.")
+                print("V3: busca genérica, fallback, edição e histórico validados com LocalStack e Unsplash simulado.")
         except Exception:
             for part in ("api", "worker"):
                 result = subprocess.run(["docker", "logs", names[part]], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

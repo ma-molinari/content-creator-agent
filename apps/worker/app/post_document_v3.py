@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import AbstractSet, Annotated, Literal, Union
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 from pydantic import Field, field_validator, model_validator
 from typing_extensions import Self
@@ -36,7 +36,8 @@ class ImageCreditV3(_StrictModel):
     title: str = Field(max_length=500)
     creator: str | None = Field(default=None, max_length=500)
     source_url: str = Field(alias="sourceUrl", min_length=1, max_length=2048)
-    license: Literal["cc0"]
+    creator_url: str | None = Field(default=None, alias="creatorUrl", max_length=2048)
+    license: Literal["cc0", "unsplash"]
     license_url: str = Field(alias="licenseUrl", min_length=1, max_length=2048)
 
     @field_validator("source_url", "license_url")
@@ -49,6 +50,23 @@ class ImageCreditV3(_StrictModel):
         except ValueError as exc:
             raise ValueError("invalid attribution URL") from exc
         return value
+
+
+    @model_validator(mode="after")
+    def validate_unsplash_credit(self) -> Self:
+        if self.creator_url is not None:
+            self.validate_url(self.creator_url)
+        if self.license == "unsplash":
+            if not self.creator or not self.creator_url or self.license_url != "https://unsplash.com/license":
+                raise ValueError("incomplete Unsplash attribution")
+            for value, prefix in ((self.source_url, "/photos/"), (self.creator_url, "/@")):
+                parsed = urlsplit(value)
+                params = parse_qs(parsed.query)
+                if (parsed.netloc != "unsplash.com" or not parsed.path.startswith(prefix)
+                        or len(parsed.path) <= len(prefix) or parsed.fragment
+                        or params.get("utm_source") != ["postmind"] or params.get("utm_medium") != ["referral"]):
+                    raise ValueError("invalid Unsplash attribution")
+        return self
 
 
 BackgroundV3 = Annotated[Union[SolidBackgroundV2, ImageBackgroundV3], Field(discriminator="type")]

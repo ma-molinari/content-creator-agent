@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 
 from app.graph import graph
 from app.job_payload import DispatchPayload, initial_state
-from app.openverse import ImageSearchError
+from app.unsplash import ImageSearchError
 from app.stock_planning import StockPlanningError
 from app.state import AgentState
 from app.structured_upload import StructuredCallbackUnknown

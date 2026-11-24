@@ -10,6 +10,7 @@ from uuid import UUID
 
 from botocore.exceptions import ClientError
 
+from app.unsplash import unsplash_image_url
 from app.post_document import ImageElement, PostDocumentV1
 from app.post_document_v2 import PostDocumentV2
 from app.post_document_v3 import PostDocumentV3, used_asset_ids as used_v3_assets
@@ -26,7 +27,7 @@ class AssetCopyError(Exception):
 @dataclass(frozen=True)
 class CopiedAssets:
     keys: dict[str, str]
-    contents: dict[str, bytes]
+    contents: dict[str, bytes | str]
 
 
 def _extension_and_type(data: bytes) -> tuple[str, str]:
@@ -69,7 +70,7 @@ def _put_immutable(client, bucket: str, key: str, data: bytes, content_type: str
 
 async def copy_version_assets(
     document: PostDocumentV1 | PostDocumentV2 | PostDocumentV3, *, job_id: str, bucket: str,
-    authorized_sources: Mapping[str, str], client, selected_assets: Mapping[str, bytes] | None = None,
+    authorized_sources: Mapping[str, str], client, selected_assets: Mapping[str, bytes | str] | None = None,
 ) -> CopiedAssets:
     """The source mapping must be supplied by the API after ownership validation."""
     document = type(document).model_validate_json(document.model_dump_json(by_alias=True))
@@ -84,10 +85,20 @@ async def copy_version_assets(
     if any(asset_id not in selected_assets and not authorized_sources.get(asset_id) for asset_id in used_ids):
         raise ValueError("image asset is not authorized")
     keys: dict[str, str] = {}
-    contents: dict[str, bytes] = {}
+    contents: dict[str, bytes | str] = {}
     attempted: list[str] = []
     try:
         for asset_id in used_ids:
+            source = selected_assets.get(asset_id, authorized_sources.get(asset_id))
+            if isinstance(source, str) and (asset_id in selected_assets or "://" in source):
+                if not isinstance(document, PostDocumentV3) or unsplash_image_url(source) is None:
+                    raise ValueError("untrusted remote image URL")
+                credit = document.credits.get(asset_id)
+                if credit is None or credit.license != "unsplash":
+                    raise ValueError("missing Unsplash attribution")
+                keys[asset_id] = source
+                contents[asset_id] = source
+                continue
             data = (selected_assets[asset_id] if asset_id in selected_assets else
                     await asyncio.to_thread(_read_image, client, bucket, authorized_sources[asset_id]))
             if len(data) > _MAX_BYTES:
@@ -101,6 +112,8 @@ async def copy_version_assets(
         manifest_key = f"slides/{job_uuid}/assets.json"
         attempted.append(manifest_key)
         manifest = json.dumps(keys, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        if len(manifest) > 64 * 1024:
+            raise ValueError("asset manifest exceeds size limit")
         await asyncio.to_thread(_put_immutable, client, bucket, manifest_key, manifest, "application/json")
     except Exception as exc:
         # An upload may have succeeded even if its response was lost; defer cleanup to reconciliation.

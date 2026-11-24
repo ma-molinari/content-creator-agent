@@ -8,6 +8,7 @@ import pytest
 from app.post_document_v2 import PostDocumentV2
 from app.post_document_v3 import PostDocumentV3
 from app.stock_planning import StockPlan
+from tests.test_unsplash import configured_unsplash
 from tests.test_post_document_v3 import document as v3_document
 from tests.test_stock_selection import choice, response as provider_response
 
@@ -43,7 +44,9 @@ async def test_v3_create_connects_provider_and_publishes_credit(monkeypatch):
     assert isinstance(published, PostDocumentV3)
     assert published.slides[0].background.type == "image"
     assert copy.await_args.kwargs["selected_assets"]
-    assert "commons.wikimedia.org/a" in complete.await_args.kwargs["assistant_text"]
+    assert set(copy.await_args.kwargs["selected_assets"].values()) == {"https://images.unsplash.com/photo-123?ixid=test"}
+    assert "unsplash.com/@ana?utm_source=postmind&utm_medium=referral" in complete.await_args.kwargs["assistant_text"]
+    assert "Unsplash" in complete.await_args.kwargs["assistant_text"]
     assert complete.await_args.kwargs["schema_version"] == 3
 
 

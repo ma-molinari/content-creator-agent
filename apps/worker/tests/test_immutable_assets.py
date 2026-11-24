@@ -100,3 +100,34 @@ def test_v3_copies_selected_background_to_version_and_rejects_overlapping_source
     with pytest.raises(ValueError, match="overlap"):
         asyncio.run(copy_version_assets(doc, job_id=str(uuid4()), bucket="test", authorized_sources={"photo": "old"},
                                         selected_assets={"photo": png}, client=client))
+
+
+def unsplash_document():
+    raw = v3_document()
+    raw["credits"]["photo"] = {"title": "Praia", "creator": "Ana", "license": "unsplash",
+        "sourceUrl": "https://unsplash.com/photos/abc?utm_source=postmind&utm_medium=referral",
+        "creatorUrl": "https://unsplash.com/@ana?utm_source=postmind&utm_medium=referral",
+        "licenseUrl": "https://unsplash.com/license"}
+    return PostDocumentV3.model_validate(raw)
+
+
+@pytest.mark.parametrize("inherited", [False, True])
+def test_unsplash_original_is_never_uploaded_or_read_from_s3(inherited):
+    import json
+    client = FakeS3({})
+    job_id = str(uuid4())
+    source = {"photo": "https://images.unsplash.com/photo-123?ixid=tracking&w=1080"}
+    result = asyncio.run(copy_version_assets(unsplash_document(), job_id=job_id, bucket="test",
+        authorized_sources=source if inherited else {}, selected_assets={} if inherited else source, client=client))
+    assert result.keys == source and result.contents == source
+    assert set(client.uploaded) == {f"slides/{job_id}/assets.json"}
+    assert json.loads(client.uploaded[f"slides/{job_id}/assets.json"][0]) == source
+
+
+@pytest.mark.parametrize("url", ["https://evil.test/photo-123?ixid=x", "https://images.unsplash.com/photo-123"])
+def test_untrusted_remote_asset_is_rejected_without_upload(url):
+    client = FakeS3({})
+    with pytest.raises(AssetCopyError):
+        asyncio.run(copy_version_assets(unsplash_document(), job_id=str(uuid4()), bucket="test",
+            authorized_sources={}, selected_assets={"photo": url}, client=client))
+    assert client.uploaded == {}

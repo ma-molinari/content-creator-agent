@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import base64
 import logging
+from html import escape
 from typing import Mapping
 from time import monotonic
 from urllib.parse import urlsplit
 
+import httpx
 from playwright.async_api import Route, async_playwright
 
+from app.unsplash import ImageCandidate, ImageSearchError, download_image, unsplash_image_url
 from app.nodes.contrast_fix import _CONTRAST_FIX_JS
 from app.post_document import ImageElement, PostDocumentV1, TextElement
 from app.post_renderer import render_post
@@ -50,7 +53,7 @@ def _image_data_url(data: bytes) -> str:
 
 
 async def render_structured_post(
-    document: PostDocumentV1 | PostDocumentV2 | PostDocumentV3, authorized_assets: Mapping[str, bytes],
+    document: PostDocumentV1 | PostDocumentV2 | PostDocumentV3, authorized_assets: Mapping[str, bytes | str],
 ) -> tuple[list[SlideItem], list[RenderedSlide]]:
     is_v3 = isinstance(document, PostDocumentV3)
     is_v2 = isinstance(document, PostDocumentV2) and not is_v3
@@ -68,7 +71,29 @@ async def render_structured_post(
         logger.info("[metrics] event=structured_validation schema=2 outcome=success duration_ms=%d", int((monotonic() - started) * 1000))
     used_asset_ids = (used_v3_assets(document) if is_v3 else
                       {item.asset_id for slide in document.slides for item in slide.elements if isinstance(item, ImageElement)})
-    image_urls = {key: _image_data_url(authorized_assets[key]) + f"#asset-{key}" for key in used_asset_ids}
+    image_urls: dict[str, str] = {}
+    remote_urls: set[str] = set()
+    for key in used_asset_ids:
+        source = authorized_assets[key]
+        if isinstance(source, str):
+            if not is_v3 or unsplash_image_url(source) is None:
+                raise ValueError("untrusted remote image URL")
+            image_urls[key] = escape(source, quote=True)
+            remote_urls.add(source)
+        else:
+            image_urls[key] = _image_data_url(source) + f"#asset-{key}"
+
+    async def allow_assets(route: Route) -> None:
+        if route.request.url in remote_urls and route.request.resource_type == "image":
+            try:
+                async with httpx.AsyncClient() as client:
+                    data = await download_image(ImageCandidate("", "", route.request.url, "", None, None, "unsplash", ""), client=client)
+                mime = _image_data_url(data).split(";", 1)[0].removeprefix("data:")
+                await route.fulfill(status=200, content_type=mime, body=data)
+            except ImageSearchError:
+                await route.abort()
+        else:
+            await _allow_font_route(route)
     fixed_slides: list[SlideItem] = []
     images: list[RenderedSlide] = []
     async with async_playwright() as playwright:
@@ -88,16 +113,18 @@ async def render_structured_post(
                         reference = f"attachment://{item.asset_id}"
                         data_url = image_urls[item.asset_id]
                         inline_html = inline_html.replace(f'src="{reference}"', f'src="{data_url}"')
-                        references[data_url] = reference
+                        if not isinstance(authorized_assets[item.asset_id], str):
+                            references[data_url] = reference
                 background = document.slides[index].background
                 if is_v3 and isinstance(background, ImageBackgroundV3):
                     reference = f"attachment://{background.asset_id}"
                     data_url = image_urls[background.asset_id]
                     inline_html = inline_html.replace(f'src="{reference}"', f'src="{data_url}"')
-                    references[data_url] = reference
+                    if not isinstance(authorized_assets[background.asset_id], str):
+                        references[data_url] = reference
                 page = await browser.new_page(viewport={"width": 1080, "height": 1350})
                 try:
-                    await page.route("**/*", _allow_font_route)
+                    await page.route("**/*", allow_assets)
                     await page.set_content(inline_html, wait_until="load", timeout=60_000)
                     fonts = sorted({_FONT_NAMES[item.style.font] for item in document.slides[index].elements if isinstance(item, TextElement)})
                     fonts_ok = await page.evaluate("""async fonts => {
@@ -176,7 +203,7 @@ async def render_structured_post(
                             logger.info("[metrics] event=structured_render schema=2 outcome=failed reason=overflow duration_ms=%d", int((monotonic() - started) * 1000))
                         raise ValueError("slide content exceeds canvas")
                     result = await page.evaluate(_CONTRAST_FIX_JS) if not (is_v2 or is_v3) else None
-                    fixed_html = await page.content() if focal_positioned or (result and result.get("hadViolations")) else html
+                    fixed_html = await page.content() if focal_positioned or (result and result.get("hadViolations")) else inline_html
                     for data_url, reference in references.items():
                         fixed_html = fixed_html.replace(data_url, reference)
                     jpeg = await page.screenshot(type="jpeg", quality=92, full_page=False)

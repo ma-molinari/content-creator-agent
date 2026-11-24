@@ -1,4 +1,4 @@
-"""Worker real com LLM e API Openverse determinísticas para ensaio Docker."""
+"""Worker real com LLM e API Unsplash determinísticas para ensaio Docker."""
 
 import base64
 import importlib
@@ -63,16 +63,19 @@ async def edit(*, request, document, authorized_assets, image_action):
 
 
 def provider(request):
-    if request.url.host == "api.openverse.org":
-        query = request.url.params["q"]
+    if request.url.path.endswith("/download"):
+        return httpx.Response(200, json={})
+    if request.url.host == "api.unsplash.com":
+        query = request.url.params["query"]
         if query == "servico":
             return httpx.Response(503)
         if query.startswith("indisponivel"):
             return httpx.Response(200, json={"results": []})
-        photo = {"id": query, "title": "Foto " + query, "creator": "Pessoa autora", "license": "cc0",
-                 "url": "https://upload.wikimedia.org/wikipedia/" + query + ".png",
-                 "foreign_landing_url": "https://commons.wikimedia.org/wiki/" + query,
-                 "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"}
+        photo = {"id": query, "description": "Foto " + query,
+                 "urls": {"regular": "https://images.unsplash.com/photo-" + query + "?ixid=test"},
+                 "links": {"html": "https://unsplash.com/photos/" + query,
+                           "download_location": "https://api.unsplash.com/photos/" + query + "/download?ixid=test"},
+                 "user": {"name": "Pessoa autora", "links": {"html": "https://unsplash.com/@pessoa"}}}
         return httpx.Response(200, json={"results": [photo]})
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aXcAAAAASUVORK5CYII=")
     return httpx.Response(200, content=png)
@@ -81,6 +84,12 @@ def provider(request):
 async def select(query, *, client, exclude_sources=frozenset(), relevance_query=None):
     async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as simulated:
         return await select_stock_image(query, client=simulated, exclude_sources=exclude_sources, relevance_query=relevance_query)
+
+
+async def download(candidate, *, client):
+    from app.unsplash import download_image
+    async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as simulated:
+        return await download_image(candidate, client=simulated)
 
 
 async def analyze(_state):
@@ -98,4 +107,5 @@ pipeline.attachment_analyze = analyze
 stock.select_stock_image = select
 selection._choose_photo = choose_photo
 renderer._allow_font_route = local_font
+renderer.download_image = download
 uvicorn.run(app, host="0.0.0.0", port=8000, lifespan="off", log_level="warning")

@@ -1,4 +1,4 @@
-"""Select an Openverse result and retain provenance alongside its bytes."""
+"""Select an Unsplash result and retain provenance alongside its bytes."""
 
 import asyncio
 import base64
@@ -18,7 +18,7 @@ from typing_extensions import Self
 
 from app.config import get_settings
 from app.llm_messages import langchain_message_text
-from app.openverse import ImageCandidate, ImageSearchError, download_image, search_images
+from app.unsplash import ImageCandidate, ImageSearchError, download_image, search_images, track_download
 from app.post_document import _StrictModel
 from app.post_document_v3 import FocalBox, ImageCreditV3
 
@@ -35,6 +35,7 @@ class NoSuitableImageError(ImageSearchError):
 class SelectedStockImage:
     asset_id: str
     content: bytes
+    image_url: str
     credit: ImageCreditV3
     focal_box: FocalBox
 
@@ -169,10 +170,11 @@ async def select_stock_image(query: str, *, client: httpx.AsyncClient,
             raise ImageSearchError("Não foi possível carregar as fotografias encontradas.")
         raise NoSuitableImageError("Não foi encontrada uma fotografia adequada para esse tema.")
     candidate, content, focal_box = chosen
+    await track_download(candidate, client=client)
     creator = _plain_credit(candidate.creator)
     credit = ImageCreditV3.model_validate({
         "title": _plain_credit(candidate.title), "creator": creator or None,
-        "sourceUrl": candidate.source_url, "license": candidate.license, "licenseUrl": candidate.license_url,
+        "sourceUrl": candidate.source_url, "creatorUrl": candidate.creator_url, "license": candidate.license, "licenseUrl": candidate.license_url,
     })
     logger.info("[metrics] event=stock_selection outcome=success reason=ok duration_ms=%d", int((monotonic() - started) * 1000))
-    return SelectedStockImage(asset_id="stock_" + uuid4().hex, content=content, credit=credit, focal_box=focal_box)
+    return SelectedStockImage(asset_id="stock_" + uuid4().hex, content=content, image_url=candidate.image_url, credit=credit, focal_box=focal_box)
