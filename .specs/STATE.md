@@ -174,3 +174,8 @@ Nenhum.
 Implementada conforme autorização do usuário: novas fotos via URLs do CDN Unsplash, slides finais e snapshots no S3, histórico e imagens CC0 existentes preservados. Configuração privada UNSPLASH_ACCESS_KEY no worker; registro de uso e créditos com perfil do fotógrafo. API/workers devem ser atualizados juntos, pois o contrato V3 agora aceita URLs remotas e licença unsplash.
 
 Validação: suíte Go aprovada; worker 378 aprovados/1 ignorado com Chromium; web 24 aprovados e build; ensaio Docker V3 com PostgreSQL/LocalStack/Chromium e Unsplash/LLM simulados aprovado. Sem deploy ou chamadas reais ao Unsplash. Evidências e limitações em `.specs/features/unsplash/tasks.md`.
+
+
+### Unsplash: ensaio real — 25/11/2026
+
+Busca, criação, edição preservando a foto, histórico imutável e downloads validados com serviços reais no ambiente local. API/worker/web atualizados, sem trocar banco ou portas. Corrigida ambiguidade no prompt stock_planning: action none/unsupported requer query e slide_number nulos. Teste de regressão incluído. Chats sintéticos removidos; contas de teste mantidas por ausência de endpoint de exclusão. Detalhes em `.specs/features/unsplash/tasks.md`.

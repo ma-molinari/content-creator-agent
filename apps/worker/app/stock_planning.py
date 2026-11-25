@@ -46,8 +46,10 @@ async def plan_stock_action(*, request: str, mode: Literal["create", "edit"], sl
                      max_tokens=500)
     system = ("Retorne somente JSON conforme o schema. Na criação, escolha replace e o primeiro slide, "
               "exceto quando o usuário pedir sem imagens. Na edição, escolha replace somente se o usuário "
-              "pedir adicionar ou trocar uma imagem de fundo; caso contrário escolha none. Use slide 1 "
-              "quando não especificado. Se o pedido exigir imagens em mais de um slide, escolha unsupported; "
+              "pedir adicionar ou trocar uma imagem de fundo; caso contrário escolha none. "
+              "Para none ou unsupported, query e slide_number devem ser null e fallback_queries deve ser []. "
+              "Preservar a fotografia atual significa none, mesmo se o pedido mencionar foto ou fundo. "
+              "Somente para replace, use slide 1 quando não especificado. Se o pedido exigir imagens em mais de um slide, escolha unsupported; "
               "nunca ignore parte do pedido. A busca deve conter apenas palavras genéricas para encontrar uma "
               "fotografia; nunca inclua nomes próprios, dados pessoais ou trechos privados do pedido. "
               "Para replace forneça fallback_queries com até duas buscas diferentes, mais curtas e genéricas, "
@@ -71,5 +73,7 @@ async def plan_stock_action(*, request: str, mode: Literal["create", "edit"], sl
                 plan = plan.model_copy(update={"image_required": True})
             return plan
         except (ValidationError, ValueError):
-            payload["feedback"] = "A resposta não respeitou o schema ou o número de slides. Corrija o JSON."
+            payload["feedback"] = ("A resposta não respeitou o schema ou o número de slides. "
+                                   "Para none ou unsupported, use query=null, slide_number=null e fallback_queries=[]. "
+                                   "Para replace, informe query não vazia e slide_number entre 1 e slideCount. Corrija o JSON.")
     raise ValueError("Não foi possível identificar a imagem solicitada. Reformule o pedido.")

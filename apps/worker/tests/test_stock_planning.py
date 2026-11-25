@@ -53,3 +53,26 @@ async def test_explicit_photo_is_required_even_if_model_calls_it_optional(monkey
     plan = await plan_stock_action(request="Crie um post com foto de café", mode="create", slide_count=1)
     assert plan.image_required is True
     assert plan.fallback_queries == ["coffee cup"]
+
+
+@pytest.mark.asyncio
+async def test_preserving_photo_retries_none_with_slide_and_keeps_no_image_action(monkeypatch):
+    messages_seen = []
+    responses = iter([
+        {"action": "none", "query": None, "slide_number": 1, "fallback_queries": [], "image_required": False},
+        {"action": "none", "query": None, "slide_number": None, "fallback_queries": [], "image_required": False},
+    ])
+
+    class FakeLLM:
+        def __init__(self, **kwargs): pass
+        async def ainvoke(self, messages):
+            messages_seen.append(messages)
+            return AIMessage(content=json.dumps(next(responses)))
+
+    monkeypatch.setattr("app.stock_planning.ChatOpenAI", FakeLLM)
+    monkeypatch.setattr("app.stock_planning.get_settings", lambda: SimpleNamespace(openai_api_key="test", openai_chat_model="test"))
+    plan = await plan_stock_action(request="Altere o título e preserve a fotografia atual", mode="edit", slide_count=1)
+    assert plan.action == "none" and plan.query is None and plan.slide_number is None
+    assert len(messages_seen) == 2
+    feedback = json.loads(messages_seen[1][1].content)["feedback"]
+    assert "slide_number=null" in feedback
