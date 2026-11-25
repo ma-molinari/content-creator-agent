@@ -38,7 +38,7 @@ async def test_multiple_image_request_is_rejected_without_partial_output(monkeyp
             return AIMessage(content=json.dumps({"action": "unsupported", "query": None, "slide_number": None}))
     monkeypatch.setattr("app.stock_planning.ChatOpenAI", FakeLLM)
     monkeypatch.setattr("app.stock_planning.get_settings", lambda: SimpleNamespace(openai_api_key="test", openai_chat_model="test"))
-    with pytest.raises(StockPlanningError, match="uma imagem por vez"):
+    with pytest.raises(StockPlanningError, match="planejar as imagens"):
         await plan_stock_action(request="Coloque fotos em todos os slides", mode="create", slide_count=3)
 
 
@@ -83,7 +83,7 @@ async def test_creation_retries_skipped_search_for_generic_request(monkeypatch):
     captured = []
     responses = iter([
         {"action": "none", "query": None, "slide_number": None, "image_required": False},
-        {"action": "replace", "query": "holiday lights", "slide_number": 1, "image_required": False},
+        {"action": "replace", "query": "holiday lights", "slide_number": None, "slide_numbers": [1, 3, 5], "image_required": False},
     ])
     class FakeLLM:
         def __init__(self, **kwargs): pass
@@ -93,10 +93,10 @@ async def test_creation_retries_skipped_search_for_generic_request(monkeypatch):
     monkeypatch.setattr("app.stock_planning.ChatOpenAI", FakeLLM)
     monkeypatch.setattr("app.stock_planning.get_settings", lambda: SimpleNamespace(openai_api_key="test", openai_chat_model="test"))
     plan = await plan_stock_action(request="Post motivacional sobre a chegada proxima das festas de fim de ano", mode="create", slide_count=7)
-    assert plan.action == "replace" and plan.slide_number == 1
+    assert plan.action == "replace" and plan.slide_numbers == [1, 3, 5]
     assert not plan.image_required
     assert "none" not in captured[0]["schema"]["properties"]["action"]["enum"]
-    assert "none é proibido" in captured[1]["feedback"]
+    assert "selecione vários" in captured[1]["feedback"]
 
 
 @pytest.mark.asyncio

@@ -85,7 +85,7 @@ async def _run_job(state: AgentState) -> None:
         if isinstance(exc, StructuredEditingError):
             await report_job_failure(job_uuid, "Não foi possível aplicar a edição. Reformule o pedido.", error_code="EDIT_UNSUPPORTED")
         elif isinstance(exc, StockPlanningError):
-            await report_job_failure(job_uuid, "Por enquanto, solicite uma imagem por vez.", error_code="EDIT_UNSUPPORTED")
+            await report_job_failure(job_uuid, "Não foi possível planejar as imagens solicitadas. Reformule o pedido.", error_code="EDIT_UNSUPPORTED")
         elif isinstance(exc, ImageSearchError):
             await report_job_failure(job_uuid, str(exc), error_code="IMAGE_SEARCH_FAILED")
         elif isinstance(exc, ReferenceSelectionError):

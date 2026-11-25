@@ -195,7 +195,7 @@ novos no S3, criação, edição e histórico. Não comprova credenciais ou cota
 Se não houver fotografia adequada, o worker tenta até duas buscas mais genéricas.
 Na criação sem pedido explícito de fotografia, a ausência de candidata ou uma falha
 ao obter a imagem permite criar o post com fundo sólido e informar o usuário. Em
-pedidos explícitos e na edição, a falha encerra o job sem publicar alterações.
+pedidos explícitos e na edição, as fotos disponíveis são aplicadas e os slides sem fotografia são informados, preservando seus fundos anteriores.
 As buscas adicionais podem aumentar o tempo e o número de requisições ao provedor.
 
 O worker registra `[metrics] event=stock_search` e `event=stock_selection` com

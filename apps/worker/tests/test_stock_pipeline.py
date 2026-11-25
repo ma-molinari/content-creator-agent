@@ -77,8 +77,8 @@ async def test_required_image_or_edit_does_not_publish_partial_version(monkeypat
     monkeypatch.setattr("app.stock_pipeline.select_stock_image", AsyncMock(side_effect=NoSuitableImageError("none")))
     plan = StockPlan(action="replace", query="praia", fallback_queries=["nature"], slide_number=1, image_required=required)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(NoSuitableImageError, match="outro termo"):
-            await apply_stock_image(base, request="troque a foto", mode=mode, authorized_assets={"photo"}, client=client, plan=plan)
+        result, assets, failed = await apply_stock_image(base, request="troque a foto", mode=mode, authorized_assets={"photo"}, client=client, plan=plan)
+    assert result == base and assets == {} and failed == [1]
     assert base.model_dump_json() == before
 
 
@@ -101,6 +101,31 @@ async def test_provider_failure_does_not_publish_required_image_or_edit(monkeypa
     monkeypatch.setattr("app.stock_pipeline.select_stock_image", AsyncMock(side_effect=ImageSearchError("unavailable")))
     plan = StockPlan(action="replace", query="praia", slide_number=1, image_required=required)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(ImageSearchError, match="unavailable"):
-            await apply_stock_image(base, request="crie", mode=mode, authorized_assets={"photo"}, client=client, plan=plan)
+        result, assets, failed = await apply_stock_image(base, request="crie", mode=mode, authorized_assets={"photo"}, client=client, plan=plan)
+    assert result == base and assets == {} and failed == [1]
     assert base.slides[0].background.asset_id == "photo"
+
+
+@pytest.mark.asyncio
+async def test_multiple_slides_keep_successes_and_report_failures(monkeypatch):
+    from types import SimpleNamespace
+    from app.post_document_v3 import ImageCreditV3, FocalBox
+    raw = document()
+    slide = raw['slides'][0]
+    raw['postType'] = 'carousel'
+    raw['slides'] = [dict(slide, id=f's{i}') for i in range(1, 4)]
+    base = PostDocumentV3.model_validate(raw)
+    def photo(i):
+        return SimpleNamespace(asset_id=f'new{i}', image_url=f'https://images.unsplash.com/photo-{i}?ixid=test',
+            credit=ImageCreditV3.model_validate({'title':'Foto', 'creator':'Ana', 'sourceUrl':f'https://commons.wikimedia.org/{i}', 'license':'cc0', 'licenseUrl':'https://creativecommons.org/publicdomain/zero/1.0/'}),
+            focal_box=FocalBox(left=1, top=1, right=99, bottom=99))
+    select = AsyncMock(side_effect=[photo(1), NoSuitableImageError('none'), photo(3)])
+    monkeypatch.setattr('app.stock_pipeline.select_stock_image', select)
+    plan = StockPlan(action='replace', query='holiday', slide_number=None, slide_numbers=[1, 2, 3])
+    async with httpx.AsyncClient() as client:
+        result, assets, failures = await apply_stock_image(base, request='imagens em todos', mode='edit', authorized_assets={'photo'}, client=client, plan=plan)
+    assert failures == [2]
+    assert set(assets) == {'new1', 'new3'}
+    assert [s.background.asset_id for s in result.slides] == ['new1', 'photo', 'new3']
+    assert base.slides[0].background.asset_id == 'photo'
+    assert 'https://commons.wikimedia.org/1' in select.await_args_list[1].kwargs['exclude_sources']

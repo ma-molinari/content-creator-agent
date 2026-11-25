@@ -65,7 +65,7 @@ async def structured_pipeline_v3(state: AgentState) -> dict[str, object]:
         document = await plan_content_edit_v3(request=request, document=document, authorized_assets=set(sources),
                                               image_action=plan.action == "replace")
     async with httpx.AsyncClient() as http:
-        document, selected, image_fallback = await apply_stock_image(document, request=request, mode=mode,
+        document, selected, failed_slides = await apply_stock_image(document, request=request, mode=mode,
                                                       authorized_assets=set(sources), client=http, plan=plan)
     missing = {slide.background.asset_id for slide in document.slides
                if isinstance(slide.background, ImageBackgroundV3) and slide.background.focal_box is None}
@@ -103,8 +103,9 @@ async def structured_pipeline_v3(state: AgentState) -> dict[str, object]:
                                              bucket=settings.aws_s3_bucket, client=client)
     await report_job_progress(state, stage="finalizing", progress=98)
     text = "Post atualizado." if mode == "edit" else "Post criado."
-    if image_fallback:
-        text += " Não foi possível obter uma fotografia adequada, então o post foi criado sem imagem de fundo."
+    if failed_slides:
+        numbers = ", ".join(str(number) for number in failed_slides)
+        text += f" Não foi possível obter fotografias para os slides: {numbers}. Os fundos anteriores foram preservados."
     if document.credits:
         text += "\n\nImagens: " + "; ".join(
             (f"Foto de {c.creator} — {c.creator_url} — Unsplash — {c.source_url} — {c.license_url}"
