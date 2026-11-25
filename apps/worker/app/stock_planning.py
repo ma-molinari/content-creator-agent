@@ -14,6 +14,14 @@ from app.llm_messages import langchain_message_text
 from app.post_document import _StrictModel
 
 
+_NO_STOCK_IMAGE = re.compile(
+    r"\b(?:sem\s+(?:nenhuma\s+)?(?:image(?:m|ns)|fotos?|fotografias?)|"
+    r"n[aã]o\s+(?:use|usar|inclua|incluir|adicione|adicionar|coloque|utilize|utilizar|quero)\s+"
+    r"(?:(?:nenhuma|qualquer)\s+)?(?:image(?:m|ns)|fotos?|fotografias?|fundo\s+fotogr[áa]fico)|"
+    r"(?:apenas|somente|s[oó])\s+(?:texto|tipografia))\b", re.IGNORECASE,
+)
+
+
 class StockPlanningError(Exception):
     """The requested image operation cannot be applied safely."""
 
@@ -41,6 +49,8 @@ class StockPlan(_StrictModel):
 async def plan_stock_action(*, request: str, mode: Literal["create", "edit"], slide_count: int) -> StockPlan:
     if mode == "edit" and not re.search(r"\b(?:imagem|imagens|foto|fotos|fotografia|fotografias|fundo)\b", request, re.IGNORECASE):
         return StockPlan(action="none", query=None, slide_number=None)
+    if mode == "create" and _NO_STOCK_IMAGE.search(request):
+        return StockPlan(action="none", query=None, slide_number=None, image_required=False)
     settings = get_settings()
     llm = ChatOpenAI(api_key=settings.openai_api_key, model=settings.openai_chat_model, temperature=0,
                      max_tokens=500)
@@ -60,11 +70,19 @@ async def plan_stock_action(*, request: str, mode: Literal["create", "edit"], sl
               "A quantidade de slides do carrossel não é a quantidade de imagens solicitadas. Por exemplo, "
               "'três slides com uma foto apenas na capa' exige uma imagem e deve resultar em replace, "
               "slide_number 1; 'uma foto diferente em cada um dos três slides' deve resultar em unsupported.")
-    payload = {"request": request, "mode": mode, "slideCount": slide_count, "schema": StockPlan.model_json_schema()}
+    schema = StockPlan.model_json_schema()
+    if mode == "create":
+        schema["properties"]["action"]["enum"] = ["replace", "unsupported"]
+        system += (" Neste pedido de criação, a busca de foto para a capa é automática e obrigatória, "
+                   "mesmo que o usuário não mencione imagens. Não escolha none. image_required indica "
+                   "se é permitido fallback após uma busca sem resultado; false não significa pular a busca.")
+    payload = {"request": request, "mode": mode, "slideCount": slide_count, "schema": schema}
     for _ in range(3):
         response = await llm.ainvoke([SystemMessage(content=system), HumanMessage(content=json.dumps(payload, ensure_ascii=False))])
         try:
             plan = StockPlan.model_validate_json(langchain_message_text(response))
+            if mode == "create" and plan.action == "none":
+                raise ValueError("creation requires a cover image search")
             if plan.slide_number is not None and plan.slide_number > slide_count:
                 raise ValueError("slide outside post")
             if plan.action == "unsupported":
@@ -75,5 +93,6 @@ async def plan_stock_action(*, request: str, mode: Literal["create", "edit"], sl
         except (ValidationError, ValueError):
             payload["feedback"] = ("A resposta não respeitou o schema ou o número de slides. "
                                    "Para none ou unsupported, use query=null, slide_number=null e fallback_queries=[]. "
-                                   "Para replace, informe query não vazia e slide_number entre 1 e slideCount. Corrija o JSON.")
+                                   "Para replace, informe query não vazia e slide_number entre 1 e slideCount. "
+                                   "Na criação, none é proibido: tente buscar uma fotografia para a capa. Corrija o JSON.")
     raise ValueError("Não foi possível identificar a imagem solicitada. Reformule o pedido.")

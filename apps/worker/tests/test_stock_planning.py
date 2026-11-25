@@ -76,3 +76,32 @@ async def test_preserving_photo_retries_none_with_slide_and_keeps_no_image_actio
     assert len(messages_seen) == 2
     feedback = json.loads(messages_seen[1][1].content)["feedback"]
     assert "slide_number=null" in feedback
+
+
+@pytest.mark.asyncio
+async def test_creation_retries_skipped_search_for_generic_request(monkeypatch):
+    captured = []
+    responses = iter([
+        {"action": "none", "query": None, "slide_number": None, "image_required": False},
+        {"action": "replace", "query": "holiday lights", "slide_number": 1, "image_required": False},
+    ])
+    class FakeLLM:
+        def __init__(self, **kwargs): pass
+        async def ainvoke(self, messages):
+            captured.append(json.loads(messages[1].content))
+            return AIMessage(content=json.dumps(next(responses)))
+    monkeypatch.setattr("app.stock_planning.ChatOpenAI", FakeLLM)
+    monkeypatch.setattr("app.stock_planning.get_settings", lambda: SimpleNamespace(openai_api_key="test", openai_chat_model="test"))
+    plan = await plan_stock_action(request="Post motivacional sobre a chegada proxima das festas de fim de ano", mode="create", slide_count=7)
+    assert plan.action == "replace" and plan.slide_number == 1
+    assert not plan.image_required
+    assert "none" not in captured[0]["schema"]["properties"]["action"]["enum"]
+    assert "none é proibido" in captured[1]["feedback"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("prompt", ["Crie sem imagens", "Post sem foto", "Não use fotografias", "Quero apenas texto", "Somente tipografia", "Não quero nenhuma imagem", "Não use fundo fotográfico"])
+async def test_explicit_no_image_creation_never_calls_provider_or_llm(monkeypatch, prompt):
+    monkeypatch.setattr("app.stock_planning.get_settings", lambda: pytest.fail("unexpected LLM call"))
+    plan = await plan_stock_action(request=prompt, mode="create", slide_count=7)
+    assert plan.action == "none" and plan.slide_number is None and plan.query is None
