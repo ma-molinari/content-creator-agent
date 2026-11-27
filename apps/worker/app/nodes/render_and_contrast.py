@@ -18,6 +18,7 @@ from app.s3_image_utils import fetch_bytes_limited, guess_mime, is_allowed_s3_ur
 from app.slide_asset_wait import wait_for_slide_images
 from app.slide_render_html import enhance_slide_html_for_render
 from app.state import AgentState, RenderedSlide, SlideItem, copy_errors
+from app.visual_layout_checks import VISUAL_LAYOUT_JS, repeated_layouts
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +163,7 @@ async def _render_one(
     browser: Browser,
     item: SlideItem,
     inline_replacements: list[_InlineReplacement],
+    layout_results: list[dict] | None = None,
 ) -> tuple[SlideItem, RenderedSlide | None, str | None]:
     fname = item.get("filename") or "slide.html"
     raw_html = item.get("html") or ""
@@ -185,6 +187,8 @@ async def _render_one(
             if out and out.get("hadViolations")
             else raw_html
         )
+        if layout_results is not None:
+            layout_results.append(await page.evaluate(VISUAL_LAYOUT_JS))
         data = await page.screenshot(type="jpeg", quality=_JPEG_QUALITY, full_page=False)
         base = fname.rsplit(".", 1)[0] if "." in fname else fname
         return (
@@ -211,7 +215,8 @@ async def render_and_contrast(state: AgentState) -> dict[str, object]:
             args=["--disable-background-networking", "--disable-extensions", "--no-default-browser-check"]
         )
         try:
-            results = await asyncio.gather(*[_render_one(browser, s, inline_replacements) for s in slides])
+            layouts: list[list[dict]] = [[] for _ in slides]
+            results = await asyncio.gather(*[_render_one(browser, s, inline_replacements, layouts[i]) for i, s in enumerate(slides)])
         finally:
             await browser.close()
     fixed: list[SlideItem] = []
@@ -223,4 +228,14 @@ async def render_and_contrast(state: AgentState) -> dict[str, object]:
         if err:
             logger.error("node=render_and_contrast job_id=%s slide=%s err=%s", state.get("job_id"), slide.get("filename"), err)
             errors.append(err)
-    return {"slides_html": fixed, "rendered_slides": rendered, "errors": errors}
+    diagnostics: list[str] = []
+    layout_values = [entry[0] if entry else {} for entry in layouts]
+    for slide, layout in zip(slides, layout_values):
+        filename = slide.get("filename") or "slide.html"
+        if layout.get("collision"):
+            diagnostics.append(f"{filename}: textos sobrepostos; separe os blocos de texto.")
+        if layout.get("clipped"):
+            diagnostics.append(f"{filename}: texto cortado; ajuste dimensões ou espaçamento.")
+    if repeated_layouts(layout_values):
+        diagnostics.append("Três slides consecutivos apresentam disposição de texto muito semelhante; varie as composições.")
+    return {"slides_html": fixed, "rendered_slides": rendered, "errors": errors, "visual_diagnostics": diagnostics}

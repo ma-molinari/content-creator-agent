@@ -76,6 +76,26 @@ class TestFinalize(IsolatedAsyncioTestCase):
         self.assertEqual(len(body.get("artifacts")), 2)
         self.assertEqual(out.get("artifacts"), None)
 
+    async def test_visual_warning_is_in_success_callback(self) -> None:
+        settings_mock = MagicMock()
+        settings_mock.go_api_url = "http://api"
+        settings_mock.worker_api_key = "k"
+        settings_mock.require_html_artifact_upload = False
+        with (
+            patch("app.nodes.finalize.get_settings", return_value=settings_mock),
+            patch("app.nodes.finalize.post_complete_callback", new_callable=AsyncMock) as post,
+        ):
+            post.return_value = httpx.Response(204)
+            await finalize(_minimal_state(
+                visual_warning=True,
+                assistant_text="Seu post está pronto.",
+                artifacts=[{"s3_key": "slides/job-1/slide_01.jpeg", "slide_number": 1}],
+                rendered_slides=[{"filename": "slide_01.jpeg", "jpeg_bytes": b"a"}],
+            ))
+        body = post.await_args.kwargs["json_body"]
+        self.assertIsNone(body["error"])
+        self.assertIn("Revise os slides antes de publicar", body["assistantText"])
+
     async def test_failure_mismatch_triggers_error_payload_and_cleanup(self) -> None:
         resp = httpx.Response(204)
         settings_mock = MagicMock()

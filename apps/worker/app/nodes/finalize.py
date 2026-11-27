@@ -251,6 +251,8 @@ async def finalize(state: AgentState) -> dict:
         return {"errors": errors, "artifacts": []}
 
     assistant = _build_assistant_text(state)
+    if state.get("visual_warning"):
+        assistant += "\n\nAviso: alguns detalhes visuais podem precisar de ajustes. Revise os slides antes de publicar."
     payload: dict[str, object] = {
         "assistantText": assistant,
         "artifacts": [

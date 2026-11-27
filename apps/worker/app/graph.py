@@ -23,6 +23,7 @@ from app.nodes.validate_attachment_usage import (
     route_after_attachment_usage,
     validate_attachment_usage,
 )
+from app.nodes.validate_visual_layout import validate_visual_layout, restore_visual_fallback, route_visual_layout
 from app.nodes.validate_design import route_after_validate_design, validate_design
 from app.nodes.validate_slide_package import (
     route_after_slide_package,
@@ -87,6 +88,8 @@ def build_graph():
         "validate_slide_package",
         _with_progress("validate_slide_package", validate_slide_package),
     )
+    builder.add_node("validate_visual_layout", validate_visual_layout)
+    builder.add_node("restore_visual_fallback", restore_visual_fallback)
     builder.add_node("validate_design", _with_progress("validate_design", validate_design))
     builder.add_node(
         "validate_attachment_usage",
@@ -135,7 +138,7 @@ def build_graph():
         {
             "continue": "validate_design",
             "retry": "generate_or_edit_slides",
-            "fail": "finalize",
+            "fail": "restore_visual_fallback",
         },
     )
     builder.add_conditional_edges(
@@ -144,15 +147,17 @@ def build_graph():
         {
             "continue": "validate_attachment_usage",
             "retry": "generate_or_edit_slides",
-            "fail": "finalize",
+            "fail": "restore_visual_fallback",
         },
     )
     builder.add_conditional_edges(
         "validate_attachment_usage",
         route_after_attachment_usage,
-        {"continue": "render_and_contrast", "retry": "generate_or_edit_slides", "fail": "finalize"},
+        {"continue": "render_and_contrast", "retry": "generate_or_edit_slides", "fail": "restore_visual_fallback"},
     )
-    builder.add_edge("render_and_contrast", "upload_assets")
+    builder.add_edge("render_and_contrast", "validate_visual_layout")
+    builder.add_conditional_edges("validate_visual_layout", route_visual_layout, {"continue": "upload_assets", "retry": "generate_or_edit_slides"})
+    builder.add_conditional_edges("restore_visual_fallback", route_visual_layout, {"continue": "upload_assets", "fail": "finalize"})
     builder.add_edge("upload_assets", "finalize")
     builder.add_edge("finalize", END)
     return builder.compile()

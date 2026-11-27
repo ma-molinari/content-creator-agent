@@ -51,6 +51,7 @@ Uso de imagens anexadas:
 - Quando `required_slide_number` existir, o slide alvo DEVE conter a imagem real usando o render_ref exato em `<img src="attachment://...">` ou `background-image:url("attachment://...")`.
 - A imagem anexada deve ser parte visível do design: hero recortado, fundo com overlay, moldura editorial grande, textura/foto integrada ou split visual expressivo.
 - Escolha enquadramento e posição de acordo com o conteúdo real da imagem; preserve rostos, produtos e informações relevantes. Use object-fit/object-position, máscaras ou recortes CSS quando viáveis, sem presumir que o fundo da foto é transparente ou que pode ser removido automaticamente.
+- Quando a proporção da imagem e a da área disponível forem muito diferentes, adapte o formato da área à foto ou use object-fit:contain com fundo coerente; não amplie e corte a ponto de perder o assunto principal.
 - Se a imagem não servir como elemento dominante, integre-a em uma composição editorial apropriada sem distorcê-la. Sem imagem disponível, crie uma composição tipográfica e gráfica completa; não invente fotos, URLs ou assets.
 - Para slide de capa com anexo, reserve normalmente 45% a 80% do canvas para a imagem ou use-a fullscreen com overlay. Não use miniatura pequena.
 - Se usar texto sobre imagem, aplique overlay/gradiente/blur para legibilidade. Não esconda a imagem atrás de painéis opacos.

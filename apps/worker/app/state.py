@@ -108,6 +108,11 @@ class AgentState(TypedDict):
     brief_retry_count: NotRequired[int]
     # Failed validate_design retries before giving up (separate from retry_count / package validation).
     design_retry_count: NotRequired[int]
+    visual_retry_count: NotRequired[int]
+    visual_diagnostics: NotRequired[list[str]]
+    visual_warning: NotRequired[bool]
+    visual_route: NotRequired[str]
+    visual_fallback: NotRequired[dict]
     # Iterative refinement: HTML S3 keys from API, loaded HTML, and edit vs generate path.
     existing_slide_html_s3_keys: NotRequired[list[str]]
     user_attachment_s3_keys: NotRequired[list[str]]

@@ -1,0 +1,6 @@
+# Validação
+
+- Testes no Chromium do container: colisões entre textos, elemento sólido sobre texto, texto cortado, fundo legítimo, repetição geométrica e preservação do resultado quando a correção falha.
+- Ensaio com LLM e Chromium reais: dois slides para cafeteria fictícia, com anexo renderizado via `attachment://foto-cafe` e validação de presença do anexo. A imagem foi recortada de `.local/openverse-real-20261124/beta-edicao-real/original.jpeg`, artefato local ignorado pelo Git, para remover a copy anterior. Não se verificou a origem ou licença da fotografia; uso restrito ao ensaio local.
+- O ensaio não usa upload HTTP, S3, callbacks ou a integração completa; a imagem foi injetada localmente pelo mecanismo de substituição do renderizador. O enquadramento e a legibilidade dependem do resultado da LLM: a segunda amostra apresentou contraste insuficiente sobre a foto. Os verificadores geométricos não medem contraste real de texto sobre fotografia nem garantem preservação semântica do assunto.
+- A heurística de repetição compara geometria textual apenas em três slides consecutivos; pode haver falsos positivos e negativos. A verificação de oclusão usa amostragem de elementos opacos e não cobre todos os efeitos visuais.
