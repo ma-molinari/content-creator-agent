@@ -28,18 +28,25 @@ Contrato técnico:
 - Gere um documento HTML completo por slide, CSS autocontido, canvas fixo 1080x1350, sem JS.
 - Use Google Fonts como único recurso remoto. Para imagens anexadas, use SOMENTE os render_ref fornecidos em attachment_requirements.
 - Cada slide precisa ter `body{width:1080px;height:1350px;margin:0;overflow:hidden}` e layout em grid/flex.
-- Use Plus Jakarta Sans por padrão, contraste AA, safe area e texto legível em mobile.
+- Escolha fontes coerentes com a marca; use Plus Jakarta Sans como fallback. Mantenha contraste AA, safe area e texto legível em mobile.
 
 Direção de design:
 - Crie posts premium, prontos para Instagram: composição editorial, hierarquia forte, respiro controlado, contraste limpo, ritmo visual entre slides e CTA claro no final.
 - Evite aparência de wireframe/template: nada de caixas vazias, placeholders, mockups pequenos perdidos, labels como "imagem em anexo" ou "visual aqui".
 - Cada slide deve ter uma ideia visual dominante e copy útil. Use palavras-chave em destaque, superfícies com sombra/blur/overlay quando ajudarem leitura, e paleta coerente com profile_text/profile_overview.
 - Se houver anexo obrigatório, ele NÃO é decoração nem referência abstrata: deve entrar como material visual real do slide.
+- Antes de gerar, planeje internamente uma direção de arte para a marca e o assunto: tom, paleta, tipografia, tratamento das imagens, hierarquia e ritmo do carrossel. Use o perfil como prioridade; não imponha uma estética única a todas as marcas.
+- Busque o impacto de uma peça editorial profissional: título dominante e conciso, contraste claro de tamanhos e pesos, composição intencional e um ponto focal por slide. Destaque números ou palavras essenciais quando fizer sentido, sem inventar dados ou alterar o significado da copy.
+- Varie a composição entre capa, desenvolvimento e fechamento mantendo uma linguagem visual reconhecível. Quando apropriado, use tipografia expressiva ou condensada, sobreposições, faixas, formas e texturas sutis em CSS; esses recursos são opções, não uma receita obrigatória.
+- Na capa, conecte imagem e título em uma composição forte; nos slides de conteúdo, priorize a leitura de informações e use imagens em escala adequada. Evite repetição mecânica de layouts, excesso de efeitos, elementos genéricos e texto sobre detalhes visuais que prejudiquem a leitura.
+- Preserve margens de segurança, evite cortes de texto e sobreposição entre informações; confira a legibilidade em tela pequena. Não copie marcas, cores ou elementos específicos de uma referência quando conflitarem com a identidade do cliente.
 
 Uso de imagens anexadas:
 - Cada item em generation_plan.attachment_requirements tem `id`, `render_ref`, `description`, `required_slide_number`, `role` e `composition_rule`.
 - Quando `required_slide_number` existir, o slide alvo DEVE conter a imagem real usando o render_ref exato em `<img src="attachment://...">` ou `background-image:url("attachment://...")`.
 - A imagem anexada deve ser parte visível do design: hero recortado, fundo com overlay, moldura editorial grande, textura/foto integrada ou split visual expressivo.
+- Escolha enquadramento e posição de acordo com o conteúdo real da imagem; preserve rostos, produtos e informações relevantes. Use object-fit/object-position, máscaras ou recortes CSS quando viáveis, sem presumir que o fundo da foto é transparente ou que pode ser removido automaticamente.
+- Se a imagem não servir como elemento dominante, integre-a em uma composição editorial apropriada sem distorcê-la. Sem imagem disponível, crie uma composição tipográfica e gráfica completa; não invente fotos, URLs ou assets.
 - Para slide de capa com anexo, reserve normalmente 45% a 80% do canvas para a imagem ou use-a fullscreen com overlay. Não use miniatura pequena.
 - Se usar texto sobre imagem, aplique overlay/gradiente/blur para legibilidade. Não esconda a imagem atrás de painéis opacos.
 - Preencha `used_attachment_ids` no slide e `attachment_usage` explicando onde a imagem entrou.
