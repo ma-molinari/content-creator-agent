@@ -14,6 +14,7 @@ from playwright.async_api import Browser, Route, async_playwright
 
 from app.config import get_settings
 from app.nodes.contrast_fix import _CONTRAST_FIX_JS
+from app.photo_contrast import PREPARE_TEXT_SAMPLING_JS, APPLY_TEXT_SAMPLING_JS
 from app.s3_image_utils import fetch_bytes_limited, guess_mime, is_allowed_s3_url
 from app.slide_asset_wait import wait_for_slide_images
 from app.slide_render_html import enhance_slide_html_for_render
@@ -182,9 +183,15 @@ async def _render_one(
         except RuntimeError as exc:
             return ({"filename": fname, "html": raw_html}, None, f"render_and_contrast {fname}: {exc!s}")
         out = await page.evaluate(_CONTRAST_FIX_JS)
+        sample_count = await page.evaluate(PREPARE_TEXT_SAMPLING_JS)
+        photo_fixes = 0
+        if sample_count:
+            backdrop = await page.screenshot(type="png", full_page=False)
+            data_url = "data:image/png;base64," + base64.b64encode(backdrop).decode("ascii")
+            photo_fixes = await page.evaluate(APPLY_TEXT_SAMPLING_JS, data_url)
         fixed_html = (
             _restore_attachment_urls(await page.content(), inline_replacements)
-            if out and out.get("hadViolations")
+            if (out and out.get("hadViolations")) or photo_fixes
             else raw_html
         )
         if layout_results is not None:
