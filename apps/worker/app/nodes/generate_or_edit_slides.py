@@ -39,6 +39,11 @@ Direção de design:
 - Busque o impacto de uma peça editorial profissional: título dominante e conciso, contraste claro de tamanhos e pesos, composição intencional e um ponto focal por slide. Destaque números ou palavras essenciais quando fizer sentido, sem inventar dados ou alterar o significado da copy.
 - Varie a composição entre capa, desenvolvimento e fechamento mantendo uma linguagem visual reconhecível. Quando apropriado, use tipografia expressiva ou condensada, sobreposições, faixas, formas e texturas sutis em CSS; esses recursos são opções, não uma receita obrigatória.
 - Na capa, conecte imagem e título em uma composição forte; nos slides de conteúdo, priorize a leitura de informações e use imagens em escala adequada. Evite repetição mecânica de layouts, excesso de efeitos, elementos genéricos e texto sobre detalhes visuais que prejudiquem a leitura.
+- Em carrosséis, a capa deve apresentar a promessa central e estimular a leitura, sem antecipar integralmente os tópicos que serão desenvolvidos nos demais slides. Cada slide seguinte deve acrescentar informação, sem repetir a mesma copy.
+- Evite estruturar todos os conteúdos como cards arredondados iguais ou preencher espaços com frases genéricas. Prefira composições editoriais variadas e conteúdo específico; use cards apenas quando ajudarem a organizar a informação e combinarem com a marca.
+- Mantenha palavras essenciais do título preenchidas e legíveis; efeitos de contorno, transparência ou textura não devem reduzir seu contraste. Faça uma checagem final de cortes, colisões e leitura em tamanho de celular.
+- Faixas de destaque devem ficar atrás do próprio texto destacado, sem encobrir letras de outras linhas; reserve altura e espaçamento suficientes para títulos, acentos e quebras de linha.
+- Não invente @, contatos, logotipos, dados da marca ou chamadas factuais. Use esses elementos apenas quando fornecidos; na ausência deles, deixe-os de fora.
 - Preserve margens de segurança, evite cortes de texto e sobreposição entre informações; confira a legibilidade em tela pequena. Não copie marcas, cores ou elementos específicos de uma referência quando conflitarem com a identidade do cliente.
 
 Uso de imagens anexadas:
