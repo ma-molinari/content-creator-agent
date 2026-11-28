@@ -5,12 +5,15 @@ from __future__ import annotations
 # Text node rectangles avoid treating nested spans and their parents as collisions.
 VISUAL_LAYOUT_JS = r"""() => {
   const fragments = [];
+  const context = document.createElement('canvas').getContext('2d');
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode, el = node.parentElement;
     if (!node.textContent.trim() || !el || ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
     const style = getComputedStyle(el);
     if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) continue;
+    context.font = style.font;
+    const metrics = context.measureText(node.textContent);
     const range = document.createRange(); range.selectNodeContents(node);
     for (const rect of range.getClientRects()) {
       if (rect.width < 2 || rect.height < 2) continue;
@@ -20,7 +23,17 @@ VISUAL_LAYOUT_JS = r"""() => {
         if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && (rect.left < box.left - 2 || rect.right > box.right + 2)) clipped = true;
         if ((cs.overflowY === 'hidden' || cs.overflowY === 'clip') && (rect.top < box.top - 2 || rect.bottom > box.bottom + 2)) clipped = true;
       }
-      fragments.push({el, rect, clipped});
+      // Range rectangles include font ascent/descent that may extend into the
+      // next line even when the visible glyphs do not touch.
+      const fontHeight = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
+      let inkTop = rect.top, inkBottom = rect.bottom;
+      if (fontHeight > 0 && metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent > 0) {
+        const scale = rect.height / fontHeight;
+        const baseline = rect.top + metrics.fontBoundingBoxAscent * scale;
+        inkTop = Math.max(rect.top, baseline - metrics.actualBoundingBoxAscent * scale - 2);
+        inkBottom = Math.min(rect.bottom, baseline + metrics.actualBoundingBoxDescent * scale + 2);
+      }
+      fragments.push({el, rect, clipped, inkTop, inkBottom});
       if (fragments.length >= 300) break;
     }
     if (fragments.length >= 300) break;
@@ -30,8 +43,10 @@ VISUAL_LAYOUT_JS = r"""() => {
     const a = fragments[i], b = fragments[j];
     if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
     const w = Math.min(a.rect.right,b.rect.right)-Math.max(a.rect.left,b.rect.left);
-    const h = Math.min(a.rect.bottom,b.rect.bottom)-Math.max(a.rect.top,b.rect.top);
-    if (w > 3 && h > 3 && w*h > Math.min(a.rect.width*a.rect.height,b.rect.width*b.rect.height)*0.1) { collision = true; break; }
+    const h = Math.min(a.inkBottom,b.inkBottom)-Math.max(a.inkTop,b.inkTop);
+    const aArea = a.rect.width * (a.inkBottom - a.inkTop);
+    const bArea = b.rect.width * (b.inkBottom - b.inkTop);
+    if (w > 3 && h > 3 && w*h > Math.min(aArea,bArea)*0.1) { collision = true; break; }
   }
   // Only flag solid elements stacked above text; backgrounds and ancestors are intentional.
   let occluded = false;

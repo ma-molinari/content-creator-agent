@@ -50,6 +50,28 @@ class TestVisualBrowser(unittest.IsolatedAsyncioTestCase):
         result = await self.measure('<div class="t" style="left:50px;top:50px">Encoberto</div><div style="position:absolute;left:50px;top:50px;width:250px;height:50px;background:#ff0"></div>')
         self.assertTrue(result["collision"])
 
+    async def test_tightly_spaced_title_lines_do_not_collide(self):
+        result = await self.measure(
+            '<div style="font:bold 104px/0.95 Georgia,serif">'
+            '<span>Reserve uma</span><br><span>pausa</span></div>'
+        )
+        self.assertFalse(result["collision"])
+        state = {
+            "slides_html": [{"filename": "slide_01.html"}],
+            "rendered_slides": [{"filename": "slide_01.jpeg"}],
+            "visual_diagnostics": ["colisão"] if result["collision"] else [],
+        }
+        decision = validate_visual_layout(state)
+        self.assertEqual(decision["visual_route"], "continue")
+        self.assertFalse(decision["visual_warning"])
+
+    async def test_extremely_overlapping_title_lines_still_collide(self):
+        result = await self.measure(
+            '<div style="font:bold 104px/0.2 Georgia,serif">'
+            '<span>Reserve uma</span><br><span>pausa</span></div>'
+        )
+        self.assertTrue(result["collision"])
+
     async def test_clipping_and_intentional_background(self):
         result = await self.measure('<div style="position:absolute;left:50px;top:50px;width:30px;height:60px;overflow:hidden"><span style="font:40px sans-serif;white-space:nowrap">Cortado</span></div>')
         self.assertTrue(result["clipped"])
