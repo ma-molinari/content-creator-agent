@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Max bytes loaded per reference image from S3 (aligned with API upload cap for refs).
     reference_image_max_bytes: int = Field(default=5_242_880, ge=262_144, le=52_428_800)
     # Dynamic max output tokens for slide generation: min(base + per_slide * N, cap).
-    generate_slides_tokens_base: int = Field(default=1500, ge=500)
+    generate_slides_tokens_base: int = Field(default=4800, ge=500)
     generate_slides_tokens_per_slide: int = Field(default=1200, ge=200)
     generate_slides_max_tokens_cap: int = Field(default=16_000, ge=2_000)
     # If set, overrides the computed value (still capped at generate_slides_max_tokens_cap).

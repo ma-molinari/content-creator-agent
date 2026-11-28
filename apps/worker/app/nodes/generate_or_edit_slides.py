@@ -10,7 +10,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from app.config import get_settings
-from app.generate_slides_tokens import MAX_TOKENS_RETRY_HINT, compute_max_output_tokens
+from app.generate_slides_tokens import compute_max_output_tokens
 from app.llm_messages import langchain_message_text
 from app.state import AgentState
 
@@ -101,7 +101,7 @@ async def generate_or_edit_slides(state: AgentState) -> dict[str, object]:
     )
     retry_count = int(state.get("retry_count") or 0) + int(state.get("design_retry_count") or 0)
     if retry_count > 0:
-        max_tokens = min(max_tokens + MAX_TOKENS_RETRY_HINT, settings.generate_slides_max_tokens_cap)
+        max_tokens = min(max_tokens * (2 ** min(retry_count, 10)), settings.generate_slides_max_tokens_cap)
 
     existing = [
         {"filename": s.get("filename"), "html": s.get("html")}
@@ -128,6 +128,15 @@ async def generate_or_edit_slides(state: AgentState) -> dict[str, object]:
         ]
     )
     raw = langchain_message_text(msg)
+    if (getattr(msg, "response_metadata", None) or {}).get("finish_reason") == "length":
+        errors = list(state.get("errors") or [])
+        errors.append("slide_package: resposta interrompida pelo limite de tokens; tente novamente com mais espaço.")
+        return {
+            "raw_slide_output": raw,
+            "slide_package": {"assistant_text": "", "slides": []},
+            "slides_html": [],
+            "errors": errors,
+        }
     try:
         package = _extract_json(raw)
     except Exception as exc:
